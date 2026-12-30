@@ -1,4 +1,5 @@
 import { createNodeHandler } from "../src/node-adapter.ts";
 
-// Vercel rewrite: / -> /api. Always serves the root index page.
-export default createNodeHandler("/");
+// Vercel rewrite destination for every path: "/" -> /api and /<path> ->
+// /api?__path=<path>. The adapter reads __path to rebuild the public path.
+export default createNodeHandler();

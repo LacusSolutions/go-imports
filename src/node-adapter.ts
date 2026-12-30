@@ -37,18 +37,28 @@ function firstHeader(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function queryValue(value: string | string[] | null | undefined): string | undefined {
+  if (Array.isArray(value)) return value.join("/");
+  return value ?? undefined;
+}
+
 /**
- * Reconstruct the public request path. Vercel rewrites every non-root path to
- * /api/<path>, so with the catch-all route the segments arrive in
- * req.query.path; fall back to the raw URL otherwise.
+ * Reconstruct the public request path.
+ *
+ * Vercel rewrites every non-root path to /api?__path=<path>, so the original
+ * path arrives in the __path query parameter (req.query or the raw URL).
+ * Other callers and direct /api/<path> requests fall back to the raw URL.
  */
-function requestPath(req: NodeRequest): string {
+function requestPath(req: NodeRequest, rawUrl: URL): string {
+  const forwarded =
+    queryValue(req.query?.__path) ?? queryValue(rawUrl.searchParams.get("__path"));
+  if (forwarded !== undefined && forwarded.length > 0) return `/${forwarded}`;
+
   const pathParam = req.query?.path;
   if (Array.isArray(pathParam)) return `/${pathParam.join("/")}`;
   if (typeof pathParam === "string" && pathParam.length > 0) return `/${pathParam}`;
 
-  const parsed = new URL(req.url ?? "/", "https://placeholder.invalid");
-  let pathname = parsed.pathname;
+  let pathname = rawUrl.pathname;
   if (pathname === "/api" || pathname.startsWith("/api/")) {
     pathname = pathname.slice(4) || "/";
   }
@@ -71,7 +81,7 @@ export function createNodeHandler(
     const proto = firstHeader(req.headers["x-forwarded-proto"]) ?? "https";
 
     const url = new URL(`${proto}://${host}/`);
-    url.pathname = pathOverride ?? requestPath(req);
+    url.pathname = pathOverride ?? requestPath(req, rawUrl);
     url.search = rawUrl.search;
 
     const response = getHandler()(new Request(url, { method: req.method ?? "GET" }));

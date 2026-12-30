@@ -200,12 +200,14 @@ Commit the change, push, and the deployment picks it up. Run `bun test` and
 
 The project ships ready for Vercel:
 
-- `api/[...path].ts` is a Node-runtime catch-all function (for every path
-  except `/`) built on `src/node-adapter.ts`, which adapts Vercel's Node
-  request to the same handler used by `Bun.serve`.
-- `api/index.ts` serves the root path (`/`).
+- `api/index.ts` is a Node-runtime function built on `src/node-adapter.ts`,
+  which adapts Vercel's Node request to the same handler used by `Bun.serve`.
 - `vercel.json` rewrites `/` to `/api` and every other path `/(.*)` to
-  `/api/$1`, so the functions serve the entire domain, not just `/api/...`.
+  `/api?__path=$1`, so the single function serves the entire domain. (Vercel's
+  `/api/<path>` dynamic routes only matched one segment, so nested paths such
+  as `/example-tool/sub` are forwarded through the `__path` query parameter
+  instead. The adapter removes no user query parameters — `?go-get=1` passes
+  through untouched.)
 - `vercel.json` bundles `registry.yaml` into both functions (`includeFiles`),
   so the registry is read at runtime from the function bundle.
 - `.vercelignore` keeps tests and logs out of the upload.
@@ -299,8 +301,7 @@ src/handler.ts         Catch-all Fetch-style handler
 src/node-adapter.ts    Node (req, res) adapter used by Vercel functions
 src/server.ts          Bun.serve entry point (local dev / plain server)
 src/validate.ts        CLI registry check (bun run validate)
-api/[...path].ts       Vercel function for non-root paths
-api/index.ts           Vercel function for /
+api/index.ts           Vercel function serving every path (rewritten to /api)
 test/                  bun test suites (resolve, registry, handler)
 vercel.json            Catch-all rewrites + registry.yaml bundling
 .vercelignore          Files excluded from the Vercel upload
