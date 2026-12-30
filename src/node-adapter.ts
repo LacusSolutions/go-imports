@@ -1,0 +1,86 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { createHandler } from "./handler.ts";
+import { loadRegistryFile, type Registry } from "./registry.ts";
+
+export type NodeRequest = IncomingMessage & {
+  query?: Record<string, string | string[] | undefined>;
+};
+
+function registryPath(): string | URL {
+  if (process.env.REGISTRY_PATH) return process.env.REGISTRY_PATH;
+  const fromCwd = join(process.cwd(), "registry.yaml");
+  if (existsSync(fromCwd)) return fromCwd;
+  return new URL("../registry.yaml", import.meta.url);
+}
+
+let cachedHandler: ((request: Request) => Response) | null = null;
+
+function getHandler(): (request: Request) => Response {
+  if (cachedHandler === null) {
+    let registry: Registry;
+    try {
+      registry = loadRegistryFile(registryPath());
+    } catch (error) {
+      // In a serverless environment a bad registry should fail loudly at
+      // request time rather than crash the module import.
+      console.error("Failed to load registry:", error);
+      throw error;
+    }
+    cachedHandler = createHandler(registry);
+  }
+  return cachedHandler;
+}
+
+function firstHeader(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * Reconstruct the public request path. Vercel rewrites every non-root path to
+ * /api/<path>, so with the catch-all route the segments arrive in
+ * req.query.path; fall back to the raw URL otherwise.
+ */
+function requestPath(req: NodeRequest): string {
+  const pathParam = req.query?.path;
+  if (Array.isArray(pathParam)) return `/${pathParam.join("/")}`;
+  if (typeof pathParam === "string" && pathParam.length > 0) return `/${pathParam}`;
+
+  const parsed = new URL(req.url ?? "/", "https://placeholder.invalid");
+  let pathname = parsed.pathname;
+  if (pathname === "/api" || pathname.startsWith("/api/")) {
+    pathname = pathname.slice(4) || "/";
+  }
+  return pathname;
+}
+
+/**
+ * Build a Node.js (req, res) handler around the shared Fetch-style handler.
+ * `pathOverride` pins the request path (used by the root function).
+ */
+export function createNodeHandler(
+  pathOverride?: string,
+): (req: NodeRequest, res: ServerResponse) => Promise<void> {
+  return async (req, res) => {
+    const rawUrl = new URL(req.url ?? "/", "https://placeholder.invalid");
+    const host =
+      firstHeader(req.headers["x-forwarded-host"]) ??
+      firstHeader(req.headers.host) ??
+      "go.lacus.solutions";
+    const proto = firstHeader(req.headers["x-forwarded-proto"]) ?? "https";
+
+    const url = new URL(`${proto}://${host}/`);
+    url.pathname = pathOverride ?? requestPath(req);
+    url.search = rawUrl.search;
+
+    const response = getHandler()(new Request(url, { method: req.method ?? "GET" }));
+
+    res.statusCode = response.status;
+    response.headers.forEach((value, key) => {
+      res.setHeader(key, value);
+    });
+    const body = Buffer.from(await response.arrayBuffer());
+    res.end(body);
+  };
+}

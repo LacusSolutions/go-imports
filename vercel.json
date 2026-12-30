@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "rewrites": [
+    { "source": "/", "destination": "/api" },
+    { "source": "/(.*)", "destination": "/api/$1" }
+  ],
+  "functions": {
+    "api/*.ts": {
+      "includeFiles": "registry.yaml"
+    }
+  }
+}

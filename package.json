@@ -1,0 +1,21 @@
+{
+  "name": "lacus-go-imports",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Go vanity import path server for go.lacus.solutions",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot src/server.ts",
+    "start": "bun src/server.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "validate": "bun src/validate.ts"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}

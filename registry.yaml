@@ -1,0 +1,57 @@
+# Registry of Go vanity import paths served by go.lacus.solutions.
+#
+# This file is the single source of truth. Add a new repository or package by
+# editing this file; no code changes are needed.
+#
+# Entry fields:
+#   prefix       go-import prefix (required, unique, lowercase). The host part
+#                must match the domain this server is served on.
+#   vcs          version control system (optional, defaults to "git").
+#   repo         HTTPS clone URL of the repository (required).
+#   description  short human description (optional).
+#   source       go-source templates: { tree, blob } (optional).
+#   packages     list of { name, version } used to render the human index and
+#                to decide which paths under the prefix resolve. Versions are
+#                written WITHOUT a leading "v" (e.g. "0.0.1"); the "v" is only
+#                added where Go requires it (git tags, go get, go.mod).
+
+- prefix: go.lacus.solutions
+  vcs: git
+  repo: https://github.com/LacusSolutions/br-utils-go
+  description: Multi-module repository with Brazilian document utilities (CPF, CNPJ and shared helpers) for Go.
+  source:
+    tree: https://github.com/LacusSolutions/br-utils-go/tree/HEAD/{dir}
+    blob: https://github.com/LacusSolutions/br-utils-go/blob/HEAD/{dir}/{file}#L{line}
+  packages:
+    - name: br-utils-commons
+      version: 0.0.1
+    - name: br-utils
+      version: 0.0.1
+    - name: cpf-dv
+      version: 0.0.1
+    - name: cpf-fmt
+      version: 0.0.1
+    - name: cpf-gen
+      version: 0.0.1
+    - name: cpf-val
+      version: 0.0.1
+    - name: cpf-utils
+      version: 0.0.1
+    - name: cnpj-dv
+      version: 0.0.1
+    - name: cnpj-fmt
+      version: 0.0.1
+    - name: cnpj-gen
+      version: 0.0.1
+    - name: cnpj-val
+      version: 0.0.1
+    - name: cnpj-utils
+      version: 0.0.1
+
+- prefix: go.lacus.solutions/example-tool
+  vcs: git
+  repo: https://github.com/LacusSolutions/example-tool
+  description: Example single-module repository registered only through this file.
+  source:
+    tree: https://github.com/LacusSolutions/example-tool/tree/HEAD/{dir}
+    blob: https://github.com/LacusSolutions/example-tool/blob/HEAD/{dir}/{file}#L{line}
